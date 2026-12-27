@@ -146,6 +146,18 @@
     var L = G.L, cam = G.cam;
     Art.drawSky(c, L.theme, G.t, VW, VH);
     Art.drawParallax(c, L.theme, cam.x, cam.y, VW, VH);
+    /* subtle themed ambient motes drifting across the sky */
+    var mColor = (L.theme === 'night' || L.theme === 'citadel') ? '#cde6ff'
+               : (L.theme === 'nile' || L.theme === 'day') ? '#fff9e6' : '#ffd88a';
+    c.save();
+    for (var am = 0; am < 14; am++) {
+      var mx = ((am * 97 + G.t * (10 + (am % 4) * 4) - cam.x * 0.18) % (VW + 40) + (VW + 40)) % (VW + 40) - 20;
+      var my = ((am * 53 + Math.sin(G.t * 0.7 + am) * 18) % (VH * 0.75)) + 20;
+      c.globalAlpha = 0.16 + 0.14 * Math.sin(G.t * 1.9 + am * 1.7);
+      c.fillStyle = mColor;
+      c.beginPath(); c.arc(mx, my, 1.3 + (am % 3) * 0.6, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
 
     c.save();
     /* a slow push-in on a boss death, scaled about the middle of the screen */
@@ -827,6 +839,13 @@
 
     var unlocked = G.save.unlocked || 1;
     var next = Math.min(unlocked - 1, window.LEVELS.length - 1);
+    /* gentle pulsing halo behind the primary Play CTA */
+    c.save();
+    var pulseR = 178 + Math.sin(G.t * 3.2) * 8;
+    c.globalAlpha = 0.18 + Math.sin(G.t * 3.2) * 0.08;
+    c.fillStyle = '#f5c945';
+    Art.roundRect(c, VW / 2 - pulseR, 280, pulseR * 2, 78, 39); c.fill();
+    c.restore();
     drawButton(c, 'play', VW / 2 - 170, 286, 340, 66, 'ابدأ اللعب', { gold: true, size: 32, action: function () { Sfx.click(); H.startLevel(next); } });
     drawButton(c, 'mapbtn', VW / 2 - 170, 364, 160, 52, 'المراحل', { size: 24, action: function () { Sfx.click(); H.setScreen('map'); } });
     drawButton(c, 'charsbtn', VW / 2 + 10, 364, 160, 52, 'الشخصيات', { size: 24, action: function () { Sfx.click(); H.setScreen('chars'); } });

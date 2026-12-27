@@ -1992,6 +1992,10 @@ var Art = (function () {
     var w = Math.max(2.5, Math.abs(spin) * 9);
     ctx.save();
     ctx.translate(x, y);
+    /* soft golden halo so coins pop against every background */
+    var gl = 0.16 + 0.10 * Math.sin(t * 5 + (phase || 0));
+    ctx.fillStyle = 'rgba(255,214,90,' + gl + ')';
+    ctx.beginPath(); ctx.arc(0, 0, 14.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = rg(ctx, -2, -2, 1, 11, [[0, '#fff8cc'], [0.55, '#f5c945'], [1, '#b8831f']]);
     ctx.beginPath(); ctx.ellipse(0, 0, w, 9.4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#8a5f12'; ctx.lineWidth = 1.2;
@@ -2066,8 +2070,16 @@ var Art = (function () {
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.20)'; ctx.lineWidth = 1; ctx.stroke();
     if (active) {
-      ctx.fillStyle = 'rgba(255,235,150,0.28)';
-      ctx.beginPath(); ctx.arc(0, -78, 22 + Math.sin(t * 4) * 3, 0, Math.PI * 2); ctx.fill();
+      var cg = rg(ctx, 0, -78, 2, 28, [[0, 'rgba(255,235,140,0.42)'], [1, 'rgba(255,210,80,0)']]);
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(0, -78, 28 + Math.sin(t * 4) * 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,250,200,0.85)';
+      for (var cm = 0; cm < 3; cm++) {
+        var cp2 = (t * 0.7 + cm * 0.33) % 1;
+        ctx.globalAlpha = (1 - cp2) * 0.8;
+        ctx.beginPath(); ctx.arc(Math.sin(t * 3 + cm * 2) * 10, -68 - cp2 * 30, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
