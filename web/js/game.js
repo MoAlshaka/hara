@@ -43,6 +43,7 @@
   }
   function loadGame() {
     var def = { unlocked: 1, stars: {}, coins: 0, char: 'hasan', sound: true, music: true,
+                sfxVol: 1, musicVol: 1, skin: 'classic', skins: { classic: 1 }, endlessBest: 0, tips: {},
                 up: { heart: 0, swing: 0, jump: 0, power: 0 },
                 best: {}, kills: 0, won: 0, earned: 0, noHit: 0, cp: null,
                 ctl: { left: { x: 0.075, y: 0.74, r: 0.075 }, right: { x: 0.185, y: 0.74, r: 0.075 },
@@ -59,6 +60,9 @@
         for (var uk in def.up) if (s.up[uk] === undefined) s.up[uk] = def.up[uk];
         s.ctl = s.ctl || {};
         for (var ck in def.ctl) if (!s.ctl[ck]) s.ctl[ck] = def.ctl[ck];
+        s.skins = s.skins || { classic: 1 };
+        s.skins.classic = 1;
+        s.tips = s.tips || {};
         /* anyone who already cleared world 1 keeps their place now that 60 levels exist */
         var maxStar = -1;
         for (var sk in s.stars) if (isFinite(+sk)) maxStar = Math.max(maxStar, +sk);
@@ -104,6 +108,11 @@
     G.armed = false; /* he finds the pistol in the level, he does not start with it */
     G.shots = [];
     G.waves = [];
+    G.powerups = [];
+    G.buffs = { shield: false, magnet: 0, tea: 0 };
+    G.tip = null; G.tipT = 0;
+    G.endless = false;
+    G.endlessDist = 0;
     G.combo = 0;
     G.comboT = 0;
     G.particles = [];
@@ -152,6 +161,13 @@
       return { x: o.x, y: o.y, taken: false, seen: false, first: i === 0 };
     });
     G.pipeHint = 0;
+    /* place 2 fun power-ups along each non-boss level */
+    if (!def.bossLevel) {
+      var pKinds = ['shield', 'magnet', 'tea'];
+      G.powerups = placeStones(grid, L.w, L.h, [0.28, 0.68]).map(function (o, i) {
+        return { x: o.x, y: o.y - 18, kind: pKinds[(idx + i) % pKinds.length], taken: false, ph: i * 1.7 };
+      });
+    }
     def.checkpoints.forEach(function (c) { L.checkpoints.push({ x: c.x * TILE, y: c.y * TILE, active: false }); });
     if (def.boss) {
       var hp = def.bossHp || 3;
@@ -239,8 +255,117 @@
       facing: 1, phase: 0, run: 0, air: true, atk: 0, atkHit: false,
       glide: false, invuln: 0, hearts: hearts, dead: false, deadT: 0,
       coyote: 0, jumpHeld: false, cut: false, landT: 0, onPlat: null, jumpBuf: 0, stepT: 0, jumpAt: 0,
-      stretch: 0, wasRun: false, cool: 0, fire: 0, recoil: 0
+      stretch: 0, wasRun: false, cool: 0, fire: 0, recoil: 0, throwCool: 0
     };
+  }
+
+  function showTip(key, text) {
+    if (key && G.save.tips && G.save.tips[key]) return;
+    if (key) { G.save.tips = G.save.tips || {}; G.save.tips[key] = 1; saveGame(); }
+    G.tip = text;
+    G.tipT = 4.2;
+  }
+
+  /* endless rooftop run: long procedural marathon with rising speed & power-ups */
+  function startEndless() {
+    var base = window.LEVELS[Math.floor(Math.random() * 10)];
+    var W = 380, H = 15, GROUND = 13;
+    var grid = [];
+    for (var y = 0; y < H; y++) grid.push(new Array(W).fill('.'));
+    var x = 0;
+    var coins = [], dogs = [], birds = [], thugs = [], springs = [], crates = [];
+    function fillG(x0, len) {
+      for (var xx = x0; xx < Math.min(W, x0 + len); xx++) {
+        grid[GROUND][xx] = '#'; grid[GROUND + 1][xx] = '#';
+      }
+    }
+    fillG(0, 14); x = 14;
+    while (x < W - 20) {
+      var r = Math.random();
+      if (r < 0.25) {
+        var gw = 3 + (Math.random() < 0.45 ? 1 : 0);
+        for (var ci = 0; ci < gw; ci++) coins.push({ x: (x + ci) * TILE + 20, y: 10 * TILE + 20, taken: false, ph: ci * 0.6 });
+        x += gw;
+        var fl = 6 + Math.floor(Math.random() * 5);
+        fillG(x, fl);
+        if (Math.random() < 0.65) dogs.push(x + Math.floor(fl / 2));
+        x += fl;
+      } else if (r < 0.48) {
+        fillG(x, 8);
+        grid[12][x + 3] = '^';
+        if (Math.random() < 0.45) grid[12][x + 4] = '^';
+        coins.push({ x: (x + 3) * TILE + 20, y: 9 * TILE + 20, taken: false, ph: 1 });
+        coins.push({ x: (x + 4) * TILE + 20, y: 9 * TILE + 20, taken: false, ph: 2 });
+        x += 8;
+      } else if (r < 0.68) {
+        fillG(x, 3);
+        grid[11][x + 3] = '='; grid[11][x + 4] = '='; grid[11][x + 5] = '=';
+        grid[9][x + 7] = '='; grid[9][x + 8] = '='; grid[9][x + 9] = '=';
+        coins.push({ x: (x + 4) * TILE + 20, y: 9 * TILE + 20, taken: false, ph: 0 });
+        coins.push({ x: (x + 8) * TILE + 20, y: 7 * TILE + 20, taken: false, ph: 1 });
+        birds.push([x + 6, 6]);
+        x += 11;
+        fillG(x, 6);
+        x += 6;
+      } else if (r < 0.85) {
+        fillG(x, 9);
+        grid[12][x + 3] = 'X';
+        if (Math.random() < 0.5) grid[11][x + 3] = 'X';
+        if (Math.random() < 0.55) thugs.push(x + 6);
+        else dogs.push(x + 6);
+        x += 9;
+      } else {
+        fillG(x, 4);
+        springs.push([x + 2, 12]);
+        x += 7;
+        fillG(x, 7);
+        for (var sc = 0; sc < 4; sc++) coins.push({ x: (x - 4 + sc) * TILE + 20, y: 8 * TILE + 20, taken: false, ph: sc });
+        x += 7;
+      }
+    }
+    fillG(W - 20, 20);
+    G.level = 0;
+    G.bossDead = false; G.coins = 0; G.dmgTaken = 0;
+    G.ammo = 6; G.armed = true;
+    G.shots = []; G.waves = []; G.particles = []; G.floats = [];
+    G.buffs = { shield: true, magnet: 0, tea: 0 };
+    G.endless = true; G.endlessDist = 0;
+    G.combo = 0; G.comboT = 0; G.shake = 0; G.deadTime = 0;
+    var themes = ['sunset', 'night', 'market', 'nile', 'pyramid', 'citadel'];
+    var L = {
+      def: { name: 'السطوح بلا نهاية', worldName: 'تحدي مفتوح', world: 3, diff: 1.45, bossLevel: false },
+      grid: grid, w: W, h: H, theme: themes[Math.floor(Math.random() * themes.length)],
+      name: 'السطوح بلا نهاية', time: 0,
+      coins: coins, enemies: [], moving: [], springs: springs.map(function (s) { return { x: s[0] * TILE, y: s[1] * TILE, anim: 0 }; }),
+      checkpoints: [], crumble: [],
+      goal: { x: (W - 6) * TILE, y: 12 * TILE - 200, w: 40, h: 300, open: true },
+      boss: null, spawn: { x: 4 * TILE, y: GROUND * TILE }
+    };
+    dogs.forEach(function (dx) {
+      var g1 = groundUnder(grid, W, H, dx * TILE + 4, 44, 30, GROUND * TILE);
+      L.enemies.push({ type: 'dog', x: g1.x, y: g1.y, w: 44, h: 30, vx: -90, vy: 0, facing: -1, alive: true, t: Math.random() * 6, state: 'patrol', timer: 0, hp: 2, hurtT: 0, dying: 0, falling: false });
+    });
+    thugs.forEach(function (tx) {
+      var g2 = groundUnder(grid, W, H, tx * TILE + 2, 40, 42, GROUND * TILE);
+      L.enemies.push({ type: 'thug', x: g2.x, y: g2.y, w: 40, h: 42, vx: -70, vy: 0, facing: -1, alive: true, t: Math.random() * 6, state: 'patrol', timer: 0, hp: 3, hurtT: 0, dying: 0, falling: false });
+    });
+    birds.forEach(function (b) {
+      L.enemies.push({ type: 'bird', x: b[0] * TILE, y: b[1] * TILE, w: 34, h: 26, vx: 75, vy: 0, facing: 1, alive: true, t: Math.random() * 6, baseY: b[1] * TILE, rangeX: 3 * TILE, homeX: b[0] * TILE, state: 'hover', timer: 0, hp: 1, hurtT: 0, dying: 0, dvx: 0, dvy: 0 });
+    });
+    G.stonePickups = placeStones(grid, W, H, [0.12, 0.28, 0.45, 0.62, 0.78, 0.90]);
+    G.pipePickups = [];
+    var pKinds = ['shield', 'magnet', 'tea'];
+    G.powerups = placeStones(grid, W, H, [0.15, 0.35, 0.55, 0.75, 0.88]).map(function (o, i) {
+      return { x: o.x, y: o.y - 18, kind: pKinds[i % 3], taken: false, ph: i * 1.4 };
+    });
+    G.L = L; G.totalCoins = coins.length;
+    resetPlayer(true);
+    G.cam.x = 0; G.cam.y = Math.max(0, L.h * TILE - VIEW_H);
+    G.cam.tx = null; G.cam.zoom = 1; G.cam.zoomTo = 1;
+    setScreen('play');
+    G.paused = false;
+    Sfx.resume();
+    showTip(null, 'اجري لأبعد مسافة واكسر رقمك القياسي!');
   }
 
   /* one theme per world: الحارة، السوق، الكورنيش، الصحراء، الأهرامات، القلعة */
@@ -384,14 +509,50 @@
   function breakCrate(tx, ty) {
     if (G.L.grid[ty][tx] !== 'X') return;
     G.L.grid[ty][tx] = '.';
-    burst(tx * TILE + 20, ty * TILE + 20, 12, '#b07a3f', 240, 0.55);
+    var cx = tx * TILE + 20, cy = ty * TILE + 20;
+    burst(cx, cy, 12, '#b07a3f', 240, 0.55);
     Sfx.crate();
     G.shake = Math.max(G.shake, 3);
+    /* secret crate surprise: bonus coins, ammo, heart, or power-up */
+    var r = Math.random();
+    var ch = CHARS[G.charId];
+    var maxH = ch.hearts + ((G.save.up && G.save.up.heart) || 0);
+    if (r < 0.24 && G.p && G.p.hearts < maxH) {
+      G.p.hearts++;
+      Sfx.powerup();
+      floatText(cx, cy - 12, '+١ قلب!', '#ff7a7a');
+      burst(cx, cy, 10, '#ff6a5a', 180, 0.5);
+    } else if (r < 0.48) {
+      var kinds = ['shield', 'magnet', 'tea'];
+      G.powerups = G.powerups || [];
+      G.powerups.push({ x: cx, y: cy - 12, kind: kinds[Math.floor(Math.random() * kinds.length)], taken: false, ph: Math.random() * 6 });
+      floatText(cx, cy - 14, 'هدية!', '#8bd450');
+    } else if (r < 0.76) {
+      G.coins += 3;
+      Sfx.coin();
+      floatText(cx, cy - 12, '+٣ عملات!', '#f5c945');
+    } else {
+      G.ammo = (G.ammo || 0) + 4;
+      Sfx.coin();
+      floatText(cx, cy - 12, '+٤ رصاص!', '#cfe3ff');
+    }
   }
 
   function hurtPlayer(fromX) {
     var p = G.p;
     if (p.invuln > 0 || p.dead) return;
+    /* shield power-up absorbs the hit cleanly */
+    if (G.buffs && G.buffs.shield) {
+      G.buffs.shield = false;
+      p.invuln = 1.3;
+      p.vy = -340;
+      p.vx = (fromX != null && fromX > p.x) ? -200 : 200;
+      Sfx.shieldBreak();
+      G.shake = 6;
+      burst(p.x + p.w / 2, p.y + p.h / 2, 16, '#5cd6ff', 260, 0.55);
+      floatText(p.x + p.w / 2, p.y - 10, 'الدرع حماك!', '#7ce3ff');
+      return;
+    }
     if (p.hearts <= 0) { killPlayer(); return; }
     p.hearts--;
     G.dmgTaken = (G.dmgTaken || 0) + 1;
@@ -567,18 +728,42 @@
       p.y += p.vy * dt;
       G.deadTime += dt;
       if (G.deadTime > 1.1) {
-        if (p.hearts <= 0) { setScreen('over'); Sfx.stopMusic(); }
+        if (p.hearts <= 0 || G.endless) {
+          if (G.endless) {
+            var bonusC = Math.floor((G.endlessDist || 0) / 25) + G.coins;
+            G.save.coins = (G.save.coins || 0) + bonusC;
+            G.save.earned = (G.save.earned || 0) + bonusC;
+            if ((G.endlessDist || 0) > (G.save.endlessBest || 0)) G.save.endlessBest = G.endlessDist;
+            saveGame();
+          }
+          setScreen('over'); Sfx.stopMusic();
+        }
         else respawn();
       }
       return;
     }
 
+    if (G.endless) {
+      G.endlessDist = Math.max(G.endlessDist || 0, Math.floor((p.x - L.spawn.x) / TILE));
+    }
+    if (G.tipT > 0) { G.tipT -= dt; if (G.tipT <= 0) G.tip = null; }
+    if (G.buffs) {
+      if (G.buffs.magnet > 0) G.buffs.magnet = Math.max(0, G.buffs.magnet - dt);
+      if (G.buffs.tea > 0) {
+        G.buffs.tea = Math.max(0, G.buffs.tea - dt);
+        if (Math.random() < 0.25) burst(p.x + p.w / 2, p.y + p.h * 0.6, 1, '#ffe08a', 60, 0.28);
+      }
+    }
+
+    var teaMul = (G.buffs && G.buffs.tea > 0) ? 1.24 : 1;
+    var jumpMul = (G.buffs && G.buffs.tea > 0) ? 1.09 : 1;
     var dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    var target = dir * c.speed;
-    var acc = p.onGround ? c.accel : c.airAccel;
+    var maxSpd = c.speed * teaMul;
+    var target = dir * maxSpd;
+    var acc = (p.onGround ? c.accel : c.airAccel) * teaMul;
     if (dir !== 0) {
       p.vx += Math.sign(target - p.vx) * acc * dt;
-      if (Math.abs(p.vx) > c.speed) p.vx = Math.sign(p.vx) * c.speed;
+      if (Math.abs(p.vx) > maxSpd) p.vx = Math.sign(p.vx) * maxSpd;
       p.facing = dir;
     } else {
       var fr = (p.onGround ? (c.friction || 2800) : 900) * dt;
@@ -594,7 +779,7 @@
 
     if (p.jumpBuf > 0) {
       if (p.onGround || p.coyote > 0) {
-        p.vy = -c.jump; p.onGround = false; p.coyote = 0; p.jumpBuf = 0;
+        p.vy = -c.jump * jumpMul; p.onGround = false; p.coyote = 0; p.jumpBuf = 0;
         p.jumpAt = G.t;
         p.jumpsLeft = c.jumps + ((G.save.up && G.save.up.jump) || 0) - 1;
         p.jumpHeld = true;
@@ -603,7 +788,7 @@
         buzz(9);
         burst(p.x + p.w / 2, p.y + p.h, 5, 'rgba(255,255,255,0.7)', 90, 0.3);
       } else if (p.jumpsLeft > 0) {
-        p.vy = -c.jump * 0.88;
+        p.vy = -c.jump * jumpMul * 0.88;
         p.jumpsLeft--;
         p.jumpBuf = 0;
         p.jumpAt = G.t;
@@ -684,8 +869,16 @@
       burst(p.x + p.w / 2, p.y + p.h, 12, '#ff6a5a', 240, 0.5);
       killPlayer();
     }
-    /* one ranged system: the throw button pulls the same trigger as the strike */
-    if (input.throwPressed && !p.dead) input.attackPressed = true;
+    /* throw button: hurls a heavy spinning Egyptian brick in an arc (breaks crates & thug blocks!) */
+    if (p.throwCool > 0) p.throwCool -= dt;
+    if (input.throwPressed && !p.dead && p.throwCool <= 0) {
+      p.throwCool = 0.52;
+      G.shots.push({
+        x: p.x + p.w / 2 + p.facing * 18, y: p.y + 18,
+        vx: p.facing * 500, vy: -260, life: 1.4, kind: 'brick', rot: 0
+      });
+      Sfx.swing();
+    }
     input.throwPressed = false;
     /* combo timer decays after 2.6 seconds without a kill */
     if (G.comboT > 0) {
@@ -693,18 +886,28 @@
       if (G.comboT <= 0) G.combo = 0;
     }
 
-    /* boss shockwaves travel along the floor */
+    /* boss projectiles & shockwaves */
     if (G.waves && G.waves.length) {
       for (var wi = G.waves.length - 1; wi >= 0; wi--) {
         var wv = G.waves[wi];
-        wv.x += wv.vx * dt;
+        if (wv.kind === 'fruit' || wv.kind === 'rock') wv.vy = (wv.vy || 0) + 1200 * dt;
+        wv.x += (wv.vx || 0) * dt;
+        wv.y += (wv.vy || 0) * dt;
         wv.life -= dt;
-        if (wv.life <= 0 || wv.x < -40 || wv.x > L.w * TILE + 40) {
+        if (wv.kind === 'fruit') {
+          var fty = Math.floor((wv.y + 12) / TILE);
+          if (wv.vy > 0 && isSolid(tileAt(Math.floor(wv.x / TILE), fty))) {
+            wv.y = fty * TILE - 12;
+            wv.vy = -Math.abs(wv.vy) * 0.72;
+          }
+        }
+        if (wv.life <= 0 || wv.x < -60 || wv.x > L.w * TILE + 60 || wv.y > L.h * TILE + 80) {
           G.waves.splice(wi, 1);
           continue;
         }
-        if (Math.random() < 0.35) burst(wv.x, wv.y + 16, 1, '#ffb35a', 70, 0.2);
-        if (!p.dead && p.x + p.w > wv.x - 12 && p.x < wv.x + 12 && p.y + p.h > wv.y - 4 && p.y < wv.y + 22) {
+        if (Math.random() < 0.30) burst(wv.x, wv.y + 8, 1, wv.kind === 'venom' ? '#7dff5a' : '#ffb35a', 60, 0.2);
+        var rad = wv.kind === 'rock' ? 16 : 13;
+        if (!p.dead && p.x + p.w > wv.x - rad && p.x < wv.x + rad && p.y + p.h > wv.y - rad && p.y < wv.y + rad + 6) {
           hurtPlayer(wv.x);
           G.waves.splice(wi, 1);
         }
@@ -713,13 +916,18 @@
 
     for (var sh = G.shots.length - 1; sh >= 0; sh--) {
       var shot = G.shots[sh];
-      if (shot.kind !== 'bullet') shot.vy += 900 * dt;
+      if (shot.kind !== 'bullet') {
+        shot.vy += 980 * dt;
+        shot.rot = (shot.rot || 0) + Math.sign(shot.vx || 1) * 14 * dt;
+      }
       shot.x += shot.vx * dt; shot.y += shot.vy * dt;
       shot.life -= dt;
       var dead = shot.life <= 0;
       if (!dead) {
         var stx = Math.floor(shot.x / TILE), sty = Math.floor(shot.y / TILE);
-        if (isSolid(tileAt(stx, sty))) { dead = true; Sfx.stoneBreak(); burst(shot.x, shot.y, 5, '#d8cfc0', 120, 0.3); }
+        var tch = tileAt(stx, sty);
+        if (tch === 'X') { breakCrate(stx, sty); dead = true; }
+        else if (isSolid(tch)) { dead = true; Sfx.stoneBreak(); burst(shot.x, shot.y, 5, '#d8cfc0', 120, 0.3); }
       }
       if (!dead) {
         for (var se = 0; se < L.enemies.length; se++) {
@@ -910,11 +1118,46 @@
     for (var i = 0; i < L.coins.length; i++) {
       var co = L.coins[i];
       if (co.taken) continue;
+      /* coin magnet smoothly pulls nearby coins right to the player */
+      if (G.buffs && G.buffs.magnet > 0) {
+        var mdx = (p.x + p.w / 2) - co.x, mdy = (p.y + p.h / 2) - co.y;
+        var md = Math.sqrt(mdx * mdx + mdy * mdy);
+        if (md > 4 && md < 250) {
+          var pull = 540 * dt;
+          co.x += (mdx / md) * pull;
+          co.y += (mdy / md) * pull;
+        }
+      }
       if (Math.abs(co.x - (p.x + p.w / 2)) < 26 && Math.abs(co.y - (p.y + p.h / 2)) < 34) {
         co.taken = true; G.coins++;
         Sfx.coin();
         burst(co.x, co.y, 6, '#ffe9a8', 140, 0.4);
         floatText(co.x, co.y - 10, '+١');
+      }
+    }
+
+    /* power-up pickups: shield, magnet, Egyptian tea speed boost */
+    if (G.powerups && G.powerups.length) {
+      for (var pui = 0; pui < G.powerups.length; pui++) {
+        var pu = G.powerups[pui];
+        if (pu.taken) continue;
+        if (Math.abs(p.x + p.w / 2 - pu.x) < 38 && Math.abs(p.y + p.h / 2 - pu.y) < 48) {
+          pu.taken = true;
+          Sfx.powerup();
+          if (pu.kind === 'shield') {
+            G.buffs.shield = true;
+            floatText(pu.x, pu.y - 16, 'درع حماية!', '#7ce3ff');
+            burst(pu.x, pu.y, 16, '#5cd6ff', 210, 0.55);
+          } else if (pu.kind === 'magnet') {
+            G.buffs.magnet = 10;
+            floatText(pu.x, pu.y - 16, 'مغناطيس عملات!', '#ffd166');
+            burst(pu.x, pu.y, 16, '#ffd166', 210, 0.55);
+          } else {
+            G.buffs.tea = 8;
+            floatText(pu.x, pu.y - 16, 'شاي بالنعناع! سرعة!', '#8bd450');
+            burst(pu.x, pu.y, 16, '#8bd450', 210, 0.55);
+          }
+        }
       }
     }
 
@@ -989,6 +1232,9 @@
     for (var e = 0; e < L.enemies.length; e++) {
       var en = L.enemies[e];
       if (!en.alive) continue;
+      if (en.type === 'thug' && Math.abs(en.x - p.x) < 360) {
+        showTip('thug', 'البلطجي بيصد من قدام — ارمي طوبة (Z) أو اضربه من ورا!');
+      }
       updateEnemy(en, dt);
       if (rectsOverlap(p, en)) {
         if (p.vy > 120 && p.y + p.h - en.y < 30) {
@@ -1273,12 +1519,35 @@
           G.shake = Math.max(G.shake, raged ? 10 : 7);
           burst(b.x + b.w / 2, b.y + b.h, 14, raged ? '#ff8a5a' : 'rgba(220,210,190,0.9)', 240, 0.5);
           Sfx.stomp();
-          /* in rage phase, slam sends shockwaves left and right along the floor */
-          if (raged) {
+          /* signature attacks per boss world! */
+          G.waves = G.waves || [];
+          var bk = b.kind || 'dog';
+          var dirB = p.x >= b.x ? 1 : -1;
+          if (bk === 'monkey') {
+            G.waves.push({ kind: 'fruit', x: b.x + b.w / 2, y: b.y + 20, vx: dirB * 270 * sp, vy: -360, life: 3.0 });
+            if (raged) G.waves.push({ kind: 'fruit', x: b.x + b.w / 2, y: b.y + 20, vx: dirB * 180 * sp, vy: -440, life: 3.0 });
+          } else if (bk === 'scorp') {
+            G.waves.push({ kind: 'venom', x: b.x + b.w / 2, y: b.y + b.h - 32, vx: dirB * 370 * sp, vy: 0, life: 2.2 });
+            if (raged) G.waves.push({ kind: 'venom', x: b.x + b.w / 2, y: b.y + b.h - 56, vx: dirB * 330 * sp, vy: 0, life: 2.2 });
+          } else if (bk === 'sphinx') {
+            var countR = raged ? 3 : 2;
+            for (var ri2 = 0; ri2 < countR; ri2++) {
+              G.waves.push({ kind: 'rock', x: Math.max(80, Math.min(L.w * TILE - 80, p.x + (ri2 - 1) * 110)), y: 30, vx: 0, vy: 90, life: 2.5 });
+            }
+          } else if (bk === 'croco') {
+            var wSpdC = 320 * sp;
+            G.waves.push({ kind: 'wave', x: b.x + b.w / 2, y: b.y + b.h - 18, vx: dirB * wSpdC, life: 2.2 });
+            if (raged) G.waves.push({ kind: 'wave', x: b.x + b.w / 2, y: b.y + b.h - 18, vx: -dirB * wSpdC, life: 2.2 });
+          } else if (bk === 'king') {
+            G.waves.push({ kind: 'orb', x: b.x + b.w / 2, y: b.y + 28, vx: dirB * 320 * sp, vy: 0, life: 2.6 });
+            if (raged) {
+              G.waves.push({ kind: 'wave', x: b.x + b.w * 0.25, y: b.y + b.h - 18, vx: -300 * sp, life: 2.2 });
+              G.waves.push({ kind: 'wave', x: b.x + b.w * 0.75, y: b.y + b.h - 18, vx: 300 * sp, life: 2.2 });
+            }
+          } else if (raged) {
             var wSpd = 290 * sp;
-            G.waves = G.waves || [];
-            G.waves.push({ x: b.x + b.w * 0.25, y: b.y + b.h - 18, vx: -wSpd, life: 2.2 });
-            G.waves.push({ x: b.x + b.w * 0.75, y: b.y + b.h - 18, vx: wSpd, life: 2.2 });
+            G.waves.push({ kind: 'wave', x: b.x + b.w * 0.25, y: b.y + b.h - 18, vx: -wSpd, life: 2.2 });
+            G.waves.push({ kind: 'wave', x: b.x + b.w * 0.75, y: b.y + b.h - 18, vx: wSpd, life: 2.2 });
           }
         }
       }
@@ -1543,6 +1812,8 @@
 
   function boot() {
     resize();
+    if (G.save && G.save.sfxVol != null && Sfx.setSfxVol) Sfx.setSfxVol(G.save.sfxVol);
+    if (G.save && G.save.musicVol != null && Sfx.setMusicVol) Sfx.setMusicVol(G.save.musicVol);
     if (window.Art && Art.loadSprites) Art.loadSprites();
     setScreen('title');
     G.last = performance.now();
@@ -1552,7 +1823,7 @@
   window.Hara = {
     G: G, CHARS: CHARS, CHAR_ORDER: CHAR_ORDER, input: input,
     VIEW_W: VIEW_W, VIEW_H: VIEW_H, TILE: TILE,
-    startLevel: startLevel,
+    startLevel: startLevel, startEndless: startEndless, showTip: showTip,
     completeLevel: completeLevel, loadLevel: loadLevel, setScreen: setScreen,
     respawn: respawn, continueLevel: continueLevel, tap: tap, boot: boot, update: update,
     armed: function () { return G.armed; },

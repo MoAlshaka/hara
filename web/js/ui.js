@@ -268,6 +268,16 @@
           c.fillStyle = '#fff8dc';
           c.beginPath(); c.arc(shx2, shy2, 2.6, 0, Math.PI * 2); c.fill();
           c.restore();
+        } else if (sht.kind === 'brick') {
+          c.save();
+          c.translate(shx2, shy2);
+          c.rotate(sht.rot || 0);
+          c.fillStyle = '#c45b3b';
+          Art.roundRect(c, -8, -5, 16, 10, 2); c.fill();
+          c.strokeStyle = '#6b2916'; c.lineWidth = 1.4; c.stroke();
+          c.fillStyle = 'rgba(255,220,180,0.35)';
+          c.fillRect(-6, -3.5, 12, 2.2);
+          c.restore();
         } else {
           c.fillStyle = '#b8c0c9';
           c.beginPath(); c.arc(shx2, shy2, 5, 0, Math.PI * 2); c.fill();
@@ -276,25 +286,60 @@
         }
       }
     }
-    /* boss shockwaves along the floor */
+    /* boss projectiles & shockwaves */
     if (G.waves && G.waves.length) {
       for (var wvi = 0; wvi < G.waves.length; wvi++) {
         var wv = G.waves[wvi];
-        var dirW = Math.sign(wv.vx) || 1;
+        var dirW = Math.sign(wv.vx || 1) || 1;
         c.save();
-        c.translate(wv.x, wv.y + 18);
-        c.scale(dirW, 1);
-        var wg = c.createRadialGradient(0, -10, 2, 0, -10, 26);
-        wg.addColorStop(0, 'rgba(255,240,160,0.95)');
-        wg.addColorStop(0.5, 'rgba(255,110,45,0.8)');
-        wg.addColorStop(1, 'rgba(255,60,20,0)');
-        c.fillStyle = wg;
-        c.beginPath(); c.arc(0, -10, 26, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#fff3c4';
-        c.beginPath();
-        c.moveTo(-14, 0); c.quadraticCurveTo(0, -34, 14, -10); c.lineTo(10, 0);
-        c.closePath(); c.fill();
+        if (wv.kind === 'fruit') {
+          c.translate(wv.x, wv.y);
+          c.fillStyle = '#ff922b';
+          c.beginPath(); c.arc(0, 0, 11, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = '#a84300'; c.lineWidth = 1.6; c.stroke();
+          c.fillStyle = '#51cf66';
+          c.beginPath(); c.ellipse(2, -10, 5, 2.4, -0.4, 0, Math.PI * 2); c.fill();
+        } else if (wv.kind === 'venom') {
+          c.translate(wv.x, wv.y);
+          c.scale(dirW, 1);
+          c.fillStyle = 'rgba(110,255,80,0.35)';
+          c.beginPath(); c.arc(0, 0, 16, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#7dff5a';
+          c.beginPath(); c.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#eaffd0';
+          c.beginPath(); c.arc(4, -1, 3, 0, Math.PI * 2); c.fill();
+        } else if (wv.kind === 'rock') {
+          c.translate(wv.x, wv.y);
+          c.fillStyle = '#c9a86a';
+          c.beginPath(); c.moveTo(-14, -6); c.lineTo(-4, -15); c.lineTo(12, -10); c.lineTo(14, 8); c.lineTo(-2, 14); c.lineTo(-15, 7); c.closePath(); c.fill();
+          c.strokeStyle = '#6b4c24'; c.lineWidth = 2; c.stroke();
+        } else if (wv.kind === 'orb') {
+          c.translate(wv.x, wv.y);
+          var og = c.createRadialGradient(0, 0, 2, 0, 0, 20);
+          og.addColorStop(0, '#fff4b8'); og.addColorStop(0.5, '#c77dff'); og.addColorStop(1, 'rgba(120,40,220,0)');
+          c.fillStyle = og;
+          c.beginPath(); c.arc(0, 0, 20, 0, Math.PI * 2); c.fill();
+        } else {
+          c.translate(wv.x, wv.y + 18);
+          c.scale(dirW, 1);
+          var wg = c.createRadialGradient(0, -10, 2, 0, -10, 26);
+          wg.addColorStop(0, 'rgba(255,240,160,0.95)');
+          wg.addColorStop(0.5, 'rgba(255,110,45,0.8)');
+          wg.addColorStop(1, 'rgba(255,60,20,0)');
+          c.fillStyle = wg;
+          c.beginPath(); c.arc(0, -10, 26, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#fff3c4';
+          c.beginPath();
+          c.moveTo(-14, 0); c.quadraticCurveTo(0, -34, 14, -10); c.lineTo(10, 0);
+          c.closePath(); c.fill();
+        }
         c.restore();
+      }
+    }
+    /* power-up pickups */
+    if (G.powerups && G.powerups.length) {
+      for (var pui = 0; pui < G.powerups.length; pui++) {
+        if (!G.powerups[pui].taken) Art.drawPowerup(c, G.powerups[pui], G.t);
       }
     }
     /* props */
@@ -401,6 +446,43 @@
         fire: p.fire || 0, recoil: p.recoil || 0
       });
     });
+    /* equipped skin aura + active power-up visuals around player */
+    if (!p.dead) {
+      var pcx = p.x + p.w / 2, pcy = p.y + p.h / 2;
+      if (G.save.skin === 'gold') {
+        c.save();
+        c.strokeStyle = 'rgba(255,215,75,' + (0.45 + 0.2 * Math.sin(G.t * 6)) + ')';
+        c.lineWidth = 2.4;
+        c.beginPath(); c.ellipse(pcx, pcy, 24, 34, 0, 0, Math.PI * 2); c.stroke();
+        c.restore();
+      } else if (G.save.skin === 'ramadan') {
+        c.save();
+        for (var rs = 0; rs < 3; rs++) {
+          var ra = G.t * 2.8 + rs * 2.094;
+          c.fillStyle = rs % 2 ? '#ffe08a' : '#ff9f43';
+          c.beginPath(); c.arc(pcx + Math.cos(ra) * 26, pcy + Math.sin(ra) * 30, 2.8, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+      }
+      if (G.buffs && G.buffs.magnet > 0) {
+        c.save();
+        c.strokeStyle = 'rgba(255,210,80,0.45)'; c.lineWidth = 2;
+        var mr = 24 + ((G.t * 48) % 30);
+        c.globalAlpha = Math.max(0, 1 - (mr - 24) / 30) * 0.6;
+        c.beginPath(); c.arc(pcx, pcy, mr, 0, Math.PI * 2); c.stroke();
+        c.restore();
+      }
+      if (G.buffs && G.buffs.shield) {
+        c.save();
+        var sg = c.createRadialGradient(pcx, pcy, 12, pcx, pcy, 38);
+        sg.addColorStop(0, 'rgba(92,214,255,0.06)');
+        sg.addColorStop(0.8, 'rgba(92,214,255,0.28)');
+        sg.addColorStop(1, 'rgba(180,245,255,0.75)');
+        c.fillStyle = sg;
+        c.beginPath(); c.arc(pcx, pcy, 36 + Math.sin(G.t * 7) * 2, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+    }
     /* impact rings and sparks sit under the debris */
     for (var rgi = 0; rgi < (G.rings || []).length; rgi++) {
       var rg = G.rings[rgi];
@@ -463,6 +545,15 @@
       txt(c, L.name, VW / 2, by2 + 62, 28, '#eafff6');
       c.restore();
     }
+    /* first-time friendly tip banner at bottom-center */
+    if (G.tip && G.tipT > 0) {
+      c.save();
+      c.globalAlpha = Math.min(1, G.tipT / 0.4);
+      var tw = 460, th = 42, tx = VW / 2 - tw / 2, ty = VH - 62;
+      panel(c, tx, ty, tw, th, 14, 'rgba(6,28,24,0.88)', 'rgba(245,201,69,0.65)');
+      txt(c, G.tip, VW / 2, ty + 21, 15, '#ffe9a8');
+      c.restore();
+    }
     drawHUD(c);
     drawTouchControls(c);
   }
@@ -501,28 +592,50 @@
     /* level name, with the world it belongs to + progress bar */
     var wName = L.def.worldName || '';
     txt(c, L.name, VW / 2, 24, 21, '#eafff6');
-    txt(c, wName + ' · ' + ar((G.level % 10) + 1), VW / 2, 44, 13, 'rgba(255,255,255,0.65)', 'center', 'normal');
-    /* thin progress bar toward the goal door */
-    if (!L.def.bossLevel) {
-      var pbW = 160, pbX = VW / 2 - pbW / 2, pbY = 58;
-      var prog = Math.max(0, Math.min(1, (p.x - L.spawn.x) / Math.max(1, L.goal.x - L.spawn.x)));
-      c.fillStyle = 'rgba(0,0,0,0.42)';
-      Art.roundRect(c, pbX, pbY, pbW, 6, 3); c.fill();
-      var pg = c.createLinearGradient(pbX, 0, pbX + pbW, 0);
-      pg.addColorStop(0, '#ffd166'); pg.addColorStop(1, '#8bd450');
-      c.fillStyle = pg;
-      Art.roundRect(c, pbX, pbY, Math.max(6, pbW * prog), 6, 3); c.fill();
-      c.fillStyle = '#fff8dc';
-      c.beginPath(); c.arc(pbX + pbW * prog, pbY + 3, 4.2, 0, Math.PI * 2); c.fill();
+    if (G.endless) {
+      txt(c, 'المسافة: ' + ar(G.endlessDist || 0) + ' م · الأفضل: ' + ar(Math.max(G.endlessDist || 0, G.save.endlessBest || 0)) + ' م', VW / 2, 48, 15, '#ffd166');
+    } else {
+      txt(c, wName + ' · ' + ar((G.level % 10) + 1), VW / 2, 44, 13, 'rgba(255,255,255,0.65)', 'center', 'normal');
+      /* thin progress bar toward the goal door */
+      if (!L.def.bossLevel) {
+        var pbW = 160, pbX = VW / 2 - pbW / 2, pbY = 58;
+        var prog = Math.max(0, Math.min(1, (p.x - L.spawn.x) / Math.max(1, L.goal.x - L.spawn.x)));
+        c.fillStyle = 'rgba(0,0,0,0.42)';
+        Art.roundRect(c, pbX, pbY, pbW, 6, 3); c.fill();
+        var pg = c.createLinearGradient(pbX, 0, pbX + pbW, 0);
+        pg.addColorStop(0, '#ffd166'); pg.addColorStop(1, '#8bd450');
+        c.fillStyle = pg;
+        Art.roundRect(c, pbX, pbY, Math.max(6, pbW * prog), 6, 3); c.fill();
+        c.fillStyle = '#fff8dc';
+        c.beginPath(); c.arc(pbX + pbW * prog, pbY + 3, 4.2, 0, Math.PI * 2); c.fill();
+      }
     }
-    /* compact armed pistol + ammo pill under coins */
+    /* compact armed pistol + ammo pill under coins, plus active power-up pills */
+    var pillY = 56;
     if (G.armed) {
       c.save();
-      panel(c, 18, 56, 74, 24, 10, 'rgba(6,24,20,0.72)', (G.ammo || 0) > 0 ? 'rgba(245,201,69,0.55)' : 'rgba(224,72,58,0.55)');
-      Art.drawPistol(c, 28, 69, 0.56, 0, 0);
+      panel(c, 18, pillY, 74, 24, 10, 'rgba(6,24,20,0.72)', (G.ammo || 0) > 0 ? 'rgba(245,201,69,0.55)' : 'rgba(224,72,58,0.55)');
+      Art.drawPistol(c, 28, pillY + 13, 0.56, 0, 0);
       c.direction = 'ltr';
-      txt(c, ar(G.ammo || 0), 74, 68, 14, (G.ammo || 0) > 0 ? '#ffe9a8' : '#ff8a7a', 'center');
+      txt(c, ar(G.ammo || 0), 74, pillY + 12, 14, (G.ammo || 0) > 0 ? '#ffe9a8' : '#ff8a7a', 'center');
       c.restore();
+      pillY += 30;
+    }
+    if (G.buffs) {
+      if (G.buffs.shield) {
+        panel(c, 18, pillY, 78, 22, 9, 'rgba(8,36,48,0.82)', '#5cd6ff');
+        txt(c, 'درع ✓', 57, pillY + 11, 13, '#7ce3ff');
+        pillY += 26;
+      }
+      if (G.buffs.magnet > 0) {
+        panel(c, 18, pillY, 90, 22, 9, 'rgba(48,34,8,0.82)', '#ffd166');
+        txt(c, 'مغناطيس ' + ar(Math.ceil(G.buffs.magnet)), 63, pillY + 11, 12, '#ffe9a8');
+        pillY += 26;
+      }
+      if (G.buffs.tea > 0) {
+        panel(c, 18, pillY, 82, 22, 9, 'rgba(18,46,20,0.82)', '#8bd450');
+        txt(c, 'شاي ' + ar(Math.ceil(G.buffs.tea)), 59, pillY + 11, 12, '#b8f28a');
+      }
     }
     /* pause lives where the player put it, drawn with the other controls */
     /* the top strip is for the score and lives only; the controls are thumb buttons */
@@ -629,11 +742,14 @@
           c.stroke();
         }
       } else if (k === 'throw') {
-        c.beginPath(); c.arc(x, y, r * 0.28, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ffe9a8';
-        c.font = 'bold ' + Math.round(r * 0.42) + 'px Tahoma';
-        c.textAlign = 'center';
-        c.fillText(String(G.ammo || 0), x + r * 0.52, y - r * 0.42);
+        /* crisp Egyptian red brick icon */
+        c.save();
+        c.translate(x, y);
+        c.rotate(-0.22);
+        c.fillStyle = on ? '#ff8b6a' : '#d46a4a';
+        Art.roundRect(c, -r * 0.38, -r * 0.22, r * 0.76, r * 0.44, r * 0.09); c.fill();
+        c.strokeStyle = 'rgba(255,240,210,0.75)'; c.lineWidth = 1.6; c.stroke();
+        c.restore();
       } else if (k === 'pause') {
         c.fillRect(x - r * 0.3, y - r * 0.34, r * 0.22, r * 0.68);
         c.fillRect(x + r * 0.08, y - r * 0.34, r * 0.22, r * 0.68);
@@ -703,6 +819,14 @@
         G.save.sound = v; H.saveGame(); Sfx.click();
       }
     });
+    var mvPct = Math.round((Sfx.getMusicVol ? Sfx.getMusicVol() : 1) * 100);
+    var svPct = Math.round((Sfx.getSfxVol ? Sfx.getSfxVol() : 1) * 100);
+    drawButton(c, 'mvol-', VW / 2 - 210, 172, 42, 34, '−', { size: 20, action: function () { var v = Math.max(0, +((Sfx.getMusicVol() - 0.2).toFixed(1))); Sfx.setMusicVol(v); G.save.musicVol = v; H.saveGame(); Sfx.click(); } });
+    txt(c, 'موسيقى ' + ar(mvPct) + '%', VW / 2 - 110, 189, 14, '#ffe9a8');
+    drawButton(c, 'mvol+', VW / 2 - 52, 172, 42, 34, '+', { size: 20, action: function () { var v = Math.min(1, +((Sfx.getMusicVol() + 0.2).toFixed(1))); Sfx.setMusicVol(v); G.save.musicVol = v; H.saveGame(); Sfx.click(); } });
+    drawButton(c, 'svol-', VW / 2 + 10, 172, 42, 34, '−', { size: 20, action: function () { var v = Math.max(0, +((Sfx.getSfxVol() - 0.2).toFixed(1))); Sfx.setSfxVol(v); G.save.sfxVol = v; H.saveGame(); Sfx.click(); } });
+    txt(c, 'مؤثرات ' + ar(svPct) + '%', VW / 2 + 110, 189, 14, '#ffe9a8');
+    drawButton(c, 'svol+', VW / 2 + 168, 172, 42, 34, '+', { size: 20, action: function () { var v = Math.min(1, +((Sfx.getSfxVol() + 0.2).toFixed(1))); Sfx.setSfxVol(v); G.save.sfxVol = v; H.saveGame(); Sfx.click(); } });
   }
 
   /* ---------------- overlays ---------------- */
@@ -771,6 +895,14 @@
     dim(c, 0.68);
     var w = 440, h = 344, x = VW / 2 - w / 2, y = VH / 2 - h / 2;
     panel(c, x, y, w, h, 24, 'rgba(40,10,10,0.95)', 'rgba(224,72,58,0.6)');
+    if (G.endless) {
+      txt(c, 'انتهى التحدي!', VW / 2, y + 48, 32, '#ffd166');
+      txt(c, 'وصلت: ' + ar(G.endlessDist || 0) + ' متر · الأفضل: ' + ar(G.save.endlessBest || 0) + ' متر', VW / 2, y + 92, 18, '#ffe9c0');
+      drawButton(c, 'endagain', x + 56, y + 132, w - 112, 56, 'العب تاني', { gold: true, size: 24, action: function () { Sfx.click(); H.startEndless(); } });
+      drawButton(c, 'overhome', x + 56, y + 206, w - 112, 50, 'الرئيسية', { action: function () { Sfx.click(); H.setScreen('title'); } });
+      c.restore();
+      return;
+    }
     txt(c, 'خلصت القلوب!', VW / 2, y + 46, 32, '#ff8a7a');
     var hasCp = false;
     G.L.checkpoints.forEach(function (cp) { if (cp.active) hasCp = true; });
@@ -785,8 +917,17 @@
 
   /* ---------------- title ---------------- */
   function drawTitle(c) {
-    Art.drawSky(c, 'sunset', G.t * 0.4, VW, VH);
-    Art.drawParallax(c, 'sunset', G.t * 14, 0, VW, VH);
+    if (!Art.drawBgImage(c, 'bg_title', VW, VH, 1)) {
+      Art.drawSky(c, 'sunset', G.t * 0.4, VW, VH);
+      Art.drawParallax(c, 'sunset', G.t * 14, 0, VW, VH);
+    } else {
+      /* subtle warm gradient vignette so the logo & buttons pop crisply */
+      var tg = c.createLinearGradient(0, 0, 0, VH);
+      tg.addColorStop(0, 'rgba(18,8,24,0.34)');
+      tg.addColorStop(0.55, 'rgba(12,6,18,0.22)');
+      tg.addColorStop(1, 'rgba(10,6,14,0.62)');
+      c.fillStyle = tg; c.fillRect(0, 0, VW, VH);
+    }
     /* ground silhouette */
     c.fillStyle = '#2a1a22';
     c.beginPath();
@@ -847,8 +988,9 @@
     Art.roundRect(c, VW / 2 - pulseR, 280, pulseR * 2, 78, 39); c.fill();
     c.restore();
     drawButton(c, 'play', VW / 2 - 170, 286, 340, 66, 'ابدأ اللعب', { gold: true, size: 32, action: function () { Sfx.click(); H.startLevel(next); } });
-    drawButton(c, 'mapbtn', VW / 2 - 170, 364, 160, 52, 'المراحل', { size: 24, action: function () { Sfx.click(); H.setScreen('map'); } });
-    drawButton(c, 'charsbtn', VW / 2 + 10, 364, 160, 52, 'الشخصيات', { size: 24, action: function () { Sfx.click(); H.setScreen('chars'); } });
+    drawButton(c, 'mapbtn', VW / 2 - 220, 364, 140, 50, 'المراحل', { size: 22, action: function () { Sfx.click(); H.setScreen('map'); } });
+    drawButton(c, 'endlessbtn', VW / 2 - 70, 364, 140, 50, 'بلا نهاية', { size: 20, action: function () { Sfx.click(); H.startEndless(); } });
+    drawButton(c, 'charsbtn', VW / 2 + 80, 364, 140, 50, 'الشخصيات', { size: 22, action: function () { Sfx.click(); H.setScreen('chars'); } });
     var sndOn = Sfx.isEnabled();
     drawButton(c, 'snd', VW - 76, 20, 56, 44, sndOn ? '🔊' : '🔇', { size: 22, action: function () { Sfx.toggle(); G.save.sound = Sfx.isEnabled(); H.saveGame(); } });
     txt(c, ar((window.WORLDS || []).length || 6) + ' عوالم · ' + ar(window.LEVELS.length) + ' مرحلة', VW / 2, VH - 26, 18, 'rgba(255,240,210,0.75)');
@@ -954,6 +1096,46 @@
         });
       }
     }
+    /* Skins row below upgrades */
+    var SKINS = [
+      { id: 'classic', name: 'الزي الأصلي', price: 0, note: 'الكلاسيكي' },
+      { id: 'gold', name: 'الهالة الذهبية', price: 80, note: 'لمعة ذهبية' },
+      { id: 'ramadan', name: 'زي الفانوس', price: 120, note: 'نجوم رمضان' }
+    ];
+    txt(c, 'المظاهر الخاصة', VW / 2, 344, 18, '#f5c945');
+    var sw = 194, sgx = 16, sx0 = VW / 2 - (3 * sw + 2 * sgx) / 2, sy = 362;
+    for (var si = 0; si < SKINS.length; si++) {
+      var sk = SKINS[si];
+      var sx = sx0 + si * (sw + sgx);
+      var owned = !!(G.save.skins && G.save.skins[sk.id]) || sk.price === 0;
+      var eq = (G.save.skin || 'classic') === sk.id;
+      panel(c, sx, sy, sw, 92, 14, eq ? 'rgba(20,66,54,0.95)' : 'rgba(10,36,32,0.9)', eq ? '#f5c945' : 'rgba(255,255,255,0.2)');
+      txt(c, sk.name, sx + sw / 2, sy + 24, 16, '#ffe9a8');
+      txt(c, sk.note, sx + sw / 2, sy + 44, 12, '#bfe6d8');
+      if (eq) {
+        txt(c, 'مُجهّز ✓', sx + sw / 2, sy + 70, 14, '#8bd450');
+      } else if (owned) {
+        drawButton(c, 'eq-' + sk.id, sx + sw / 2 - 54, sy + 58, 108, 26, 'اختار', {
+          size: 13, gold: true,
+          action: (function (id2) { return function () { G.save.skin = id2; H.saveGame(); Sfx.select(); }; })(sk.id)
+        });
+      } else {
+        var canBuy = (G.save.coins || 0) >= sk.price;
+        drawButton(c, 'sk-' + sk.id, sx + sw / 2 - 60, sy + 58, 120, 26, ar(sk.price) + ' عملة', {
+          size: 13, gold: canBuy,
+          action: (function (sk2) {
+            return function () {
+              if ((G.save.coins || 0) < sk2.price) { Sfx.hurt(); return; }
+              G.save.coins -= sk2.price;
+              G.save.skins = G.save.skins || { classic: 1 };
+              G.save.skins[sk2.id] = 1;
+              G.save.skin = sk2.id;
+              H.saveGame(); Sfx.powerup();
+            };
+          })(sk)
+        });
+      }
+    }
     drawButton(c, 'shopback', 40, VH - 72, 190, 50, 'رجوع', { action: function () { Sfx.click(); H.setScreen('map'); } });
   }
 
@@ -1001,9 +1183,11 @@
   function worldOf(levelIdx) { return Math.floor(levelIdx / 10); }
 
   function drawMap(c) {
-    Art.drawSky(c, 'sunset', G.t * 0.35, VW, VH);
-    Art.drawParallax(c, 'sunset', G.t * 10, 0, VW, VH);
-    dim(c, 0.66);
+    if (!Art.drawBgImage(c, 'bg_worlds', VW, VH, 1)) {
+      Art.drawSky(c, 'sunset', G.t * 0.35, VW, VH);
+      Art.drawParallax(c, 'sunset', G.t * 10, 0, VW, VH);
+    }
+    dim(c, 0.56);
 
     var unlocked = G.save.unlocked || 1;
     var worlds = window.WORLDS || [{ name: 'الحارة' }];

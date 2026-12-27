@@ -805,27 +805,42 @@ var Art = (function () {
         ctx.moveTo(sx, y0);
         ctx.quadraticCurveTo(sx + 350, y0 + 46, sx + 700, y0 - 6);
         ctx.stroke();
-        /* a lamp hanging from the wire */
+        /* colorful Egyptian street bunting (زينة الحارة) + glowing fanous lantern */
         if (i === 0) {
-          var lx = sx + 350, ly = y0 + 24;
-          ctx.beginPath();
-          ctx.moveTo(lx, ly - 22);
-          ctx.lineTo(lx, ly);
-          ctx.stroke();
-          if (night) {
-            var g = ctx.createRadialGradient(lx, ly + 6, 2, lx, ly + 6, 90);
-            g.addColorStop(0, 'rgba(255,214,140,0.34)');
-            g.addColorStop(1, 'rgba(255,214,140,0)');
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.arc(lx, ly + 6, 90, 0, Math.PI * 2); ctx.fill();
+          var bColors = ['#f5c945', '#e85d4a', '#4ecdc4', '#ff9f43', '#a55eea'];
+          for (var bf = 1; bf <= 7; bf++) {
+            var bt = bf / 8;
+            var bx = sx + bt * 700;
+            var by = (1 - bt) * (1 - bt) * y0 + 2 * (1 - bt) * bt * (y0 + 46) + bt * bt * (y0 - 6);
+            var sway = Math.sin(t * 2.4 + bf * 0.9) * 2.5;
+            ctx.fillStyle = bColors[bf % bColors.length];
+            ctx.globalAlpha = night ? 0.85 : 0.72;
+            ctx.beginPath();
+            ctx.moveTo(bx - 7, by); ctx.lineTo(bx + 7, by); ctx.lineTo(bx + sway, by + 13);
+            ctx.closePath(); ctx.fill();
           }
-          ctx.fillStyle = night ? '#ffd98a' : '#2a2320';
-          ctx.beginPath();
-          ctx.moveTo(lx - 7, ly + 12); ctx.lineTo(lx + 7, ly + 12);
-          ctx.lineTo(lx + 4, ly); ctx.lineTo(lx - 4, ly);
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = 'rgba(0,0,0,0.35)';
-          ctx.fillRect(lx - 8, ly - 2, 16, 3);
+          ctx.globalAlpha = 1;
+          var lx = sx + 350, ly = y0 + 24;
+          var swing = Math.sin(t * 1.9 + k) * 0.08;
+          ctx.save();
+          ctx.translate(lx, ly - 14);
+          ctx.rotate(swing);
+          ctx.strokeStyle = night ? 'rgba(10,12,18,0.85)' : 'rgba(24,18,14,0.6)';
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 14); ctx.stroke();
+          var g = ctx.createRadialGradient(0, 22, 2, 0, 22, night ? 92 : 44);
+          g.addColorStop(0, night ? 'rgba(255,214,120,0.45)' : 'rgba(255,220,140,0.22)');
+          g.addColorStop(1, 'rgba(255,214,120,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, 22, night ? 92 : 44, 0, Math.PI * 2); ctx.fill();
+          /* fanous body */
+          ctx.fillStyle = '#3a2414';
+          ctx.beginPath(); ctx.moveTo(-6, 15); ctx.lineTo(6, 15); ctx.lineTo(0, 9); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = night ? '#ffe28a' : '#f5c945';
+          ctx.beginPath(); ctx.moveTo(-6, 15); ctx.lineTo(6, 15); ctx.lineTo(9, 24); ctx.lineTo(5, 31); ctx.lineTo(-5, 31); ctx.lineTo(-9, 24); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#3a2414'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = '#3a2414';
+          ctx.fillRect(-6, 31, 12, 3);
+          ctx.restore();
         }
       }
     }
@@ -1525,10 +1540,16 @@ var Art = (function () {
      vector until a pack with those creatures is in the repo. */
   var SPRITE_CHARACTERS = true;
   var SPR = {}, SPR_READY = {};
+  var BG_IMG = {};
   var SPR_MAP = { hasan: 'malePerson', noor: 'femalePerson' };
   var SPR_POSES = ['idle', 'walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7',
                    'run0', 'run1', 'run2', 'jump', 'fall', 'attack0', 'attack1', 'attack2', 'hurt'];
   function loadSprites() {
+    ['bg_title', 'bg_worlds'].forEach(function (bk) {
+      var im = new Image();
+      im.src = 'art/' + bk + '.jpg';
+      BG_IMG[bk] = im;
+    });
     Object.keys(SPR_MAP).forEach(function (id) {
       var pre = SPR_MAP[id];
       SPR[id] = {};
@@ -2420,9 +2441,62 @@ var Art = (function () {
     ctx.restore();
   }
 
+  function drawBgImage(ctx, key, vw, vh, alpha) {
+    var img = BG_IMG[key];
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    ctx.save();
+    if (alpha != null) ctx.globalAlpha = alpha;
+    var ir = img.naturalWidth / img.naturalHeight;
+    var vr = vw / vh;
+    var dw = vw, dh = vh, dx = 0, dy = 0;
+    if (ir > vr) { dh = vh; dw = vh * ir; dx = (vw - dw) / 2; }
+    else { dw = vw; dh = vw / ir; dy = (vh - dh) / 2; }
+    ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+    return true;
+  }
+
+  function drawPowerup(ctx, pu, t) {
+    var y = pu.y + Math.sin(t * 4 + (pu.ph || 0)) * 4;
+    var x = pu.x;
+    var col = pu.kind === 'shield' ? '#5cd6ff' : pu.kind === 'magnet' ? '#ffd166' : '#8bd450';
+    ctx.save();
+    ctx.translate(x, y);
+    var gl = rg(ctx, 0, 0, 2, 26, [[0, col], [0.55, 'rgba(255,255,255,0.22)'], [1, 'rgba(255,255,255,0)']]);
+    ctx.globalAlpha = 0.5 + 0.2 * Math.sin(t * 5);
+    ctx.fillStyle = gl;
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(8,26,24,0.88)';
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke();
+    if (pu.kind === 'shield') {
+      ctx.fillStyle = '#7ce3ff';
+      ctx.beginPath();
+      ctx.moveTo(0, -8); ctx.lineTo(7, -4); ctx.lineTo(6, 3); ctx.lineTo(0, 8); ctx.lineTo(-6, 3); ctx.lineTo(-7, -4);
+      ctx.closePath(); ctx.fill();
+    } else if (pu.kind === 'magnet') {
+      ctx.strokeStyle = '#ff6a5a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, -1, 6, Math.PI, 0, false); ctx.lineTo(6, 6); ctx.moveTo(-6, -1); ctx.lineTo(-6, 6); ctx.stroke();
+      ctx.fillStyle = '#dfe7ee';
+      ctx.fillRect(-8, 4, 4, 3); ctx.fillRect(4, 4, 4, 3);
+    } else {
+      /* Egyptian mint tea cup */
+      ctx.fillStyle = '#e08a3a';
+      roundRect(ctx, -6, -4, 12, 11, 2); ctx.fill();
+      ctx.strokeStyle = '#fff3d6'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(6, 1, 3.2, -1.2, 1.2); ctx.stroke();
+      ctx.fillStyle = '#8bd450';
+      ctx.beginPath(); ctx.ellipse(-1, -5, 4, 2.2, -0.3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   return {
     THEMES: THEMES,
     drawSky: drawSky,
+    drawBgImage: drawBgImage,
+    drawPowerup: drawPowerup,
     drawParallax: drawParallax,
     drawTile: drawTile,
     drawCharacter: drawCharacter,

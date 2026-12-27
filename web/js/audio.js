@@ -9,6 +9,7 @@ var Sfx = (function () {
   var AC = window.AudioContext || window.webkitAudioContext;
   var ctx = null, master = null, sfxBus = null, musicBus = null, duckG = null, analyser = null, anData = null;
   var sfxOn = true, musicOn = true;
+  var sfxVol = 1.0, musicVol = 1.0;
   var unlocked = false, tries = 0, states = [];
   var started = 0, counts = {};
   var peak = 0, rmsNow = 0, sampler = null;
@@ -35,9 +36,9 @@ var Sfx = (function () {
     } catch (e) { comp = null; }
     if (comp) { master.connect(comp); comp.connect(analyser); } else { master.connect(analyser); }
     analyser.connect(ctx.destination);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 1 : 0; sfxBus.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? sfxVol : 0; sfxBus.connect(master);
     duckG = ctx.createGain(); duckG.gain.value = 1; duckG.connect(master);
-    musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 0.32 : 0; musicBus.connect(duckG);
+    musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 0.32 * musicVol : 0; musicBus.connect(duckG);
     /* one second of white noise, reused by every percussive effect */
     noiseSrc = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2.5), ctx.sampleRate);
     var d = noiseSrc.getChannelData(0);
@@ -597,6 +598,27 @@ var Sfx = (function () {
       noise({ f: 400, dur: 0.6, vol: 0.15, q: 0.4 });
     },
     glide: function () { if (!gate('glide')) return; noise({ f: 1800, dur: 0.32, vol: 0.22 }); },
+    powerup: function () {
+      if (!gate('powerup')) return;
+      [523, 659, 784, 1046].forEach(function (f, i) {
+        tone({ f: f, type: 'triangle', dur: 0.14, vol: 0.16, delay: i * 0.055 });
+      });
+    },
+    shieldBreak: function () {
+      if (!gate('shieldBreak')) return;
+      tone({ f: 880, f2: 260, type: 'sine', dur: 0.24, vol: 0.18 });
+      crack(0.32, 2600, 0.04);
+    },
+    setSfxVol: function (v) {
+      sfxVol = Math.max(0, Math.min(1, +v));
+      if (sfxBus) sfxBus.gain.value = sfxOn ? sfxVol : 0;
+    },
+    getSfxVol: function () { return sfxVol; },
+    setMusicVol: function (v) {
+      musicVol = Math.max(0, Math.min(1, +v));
+      if (musicBus) musicBus.gain.value = musicOn ? 0.32 * musicVol : 0;
+    },
+    getMusicVol: function () { return musicVol; },
     select: function () { api.click(); }
   };
 
