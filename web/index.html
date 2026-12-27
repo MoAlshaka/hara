@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d2b26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>حارة</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div id="touch"></div>
+  <div id="rotate">لف الموبايل بالعرض عشان تلعب</div>
+</div>
+<script src="js/audio.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  (function () {
+    try {
+      var s = localStorage.getItem('hara_save_v1');
+      if (s) {
+        var o = JSON.parse(s);
+        if (o.sound === false) Sfx.setEnabled(false);
+        if (o.music === false) Sfx.setMusicOn(false);
+      }
+    } catch (e) {}
+    /* Android WebView will not start audio until a real touch: the context is
+       created on the first gesture and resumed on every one after it */
+    function kick() { Sfx.unlock(); }
+    document.addEventListener('pointerdown', kick, true);
+    document.addEventListener('touchstart', kick, true);
+    document.addEventListener('touchend', kick, true);
+    document.addEventListener('keydown', kick, true);
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      setTimeout(function(){ window.Hara.boot(); }, 0);
+    } else {
+      window.addEventListener('DOMContentLoaded', function(){ window.Hara.boot(); });
+    }
+  })();
+</script>
+</body>
+</html>
