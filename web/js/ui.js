@@ -486,10 +486,32 @@
       txt(c, '×' + ar(G.combo) + ' كومبو', 0, 1, 15, '#ffe9a8');
       c.restore();
     }
-    /* level name, with the world it belongs to */
+    /* level name, with the world it belongs to + progress bar */
     var wName = L.def.worldName || '';
-    txt(c, L.name, VW / 2, 30, 22, '#eafff6');
-    txt(c, wName + ' · ' + ar((G.level % 10) + 1), VW / 2, 52, 14, 'rgba(255,255,255,0.6)', 'center', 'normal');
+    txt(c, L.name, VW / 2, 24, 21, '#eafff6');
+    txt(c, wName + ' · ' + ar((G.level % 10) + 1), VW / 2, 44, 13, 'rgba(255,255,255,0.65)', 'center', 'normal');
+    /* thin progress bar toward the goal door */
+    if (!L.def.bossLevel) {
+      var pbW = 160, pbX = VW / 2 - pbW / 2, pbY = 58;
+      var prog = Math.max(0, Math.min(1, (p.x - L.spawn.x) / Math.max(1, L.goal.x - L.spawn.x)));
+      c.fillStyle = 'rgba(0,0,0,0.42)';
+      Art.roundRect(c, pbX, pbY, pbW, 6, 3); c.fill();
+      var pg = c.createLinearGradient(pbX, 0, pbX + pbW, 0);
+      pg.addColorStop(0, '#ffd166'); pg.addColorStop(1, '#8bd450');
+      c.fillStyle = pg;
+      Art.roundRect(c, pbX, pbY, Math.max(6, pbW * prog), 6, 3); c.fill();
+      c.fillStyle = '#fff8dc';
+      c.beginPath(); c.arc(pbX + pbW * prog, pbY + 3, 4.2, 0, Math.PI * 2); c.fill();
+    }
+    /* compact armed pistol + ammo pill under coins */
+    if (G.armed) {
+      c.save();
+      panel(c, 18, 56, 74, 24, 10, 'rgba(6,24,20,0.72)', (G.ammo || 0) > 0 ? 'rgba(245,201,69,0.55)' : 'rgba(224,72,58,0.55)');
+      Art.drawPistol(c, 28, 69, 0.56, 0, 0);
+      c.direction = 'ltr';
+      txt(c, ar(G.ammo || 0), 74, 68, 14, (G.ammo || 0) > 0 ? '#ffe9a8' : '#ff8a7a', 'center');
+      c.restore();
+    }
     /* pause lives where the player put it, drawn with the other controls */
     /* the top strip is for the score and lives only; the controls are thumb buttons */
 
@@ -706,27 +728,29 @@
 
   function drawWin(c) {
     dim(c, 0.55);
-    var w = 460, h = 400, x = VW / 2 - w / 2, y = VH / 2 - h / 2;
+    var w = 460, h = 426, x = VW / 2 - w / 2, y = VH / 2 - h / 2;
     panel(c, x, y, w, h, 24, 'rgba(9,34,29,0.96)', 'rgba(245,201,69,0.65)');
-    txt(c, 'المرحلة خلصت!', VW / 2, y + 48, 34, '#f5c945');
+    txt(c, 'المرحلة خلصت!', VW / 2, y + 46, 34, '#f5c945');
     for (var i = 0; i < 3; i++) {
       var filled = i < G.stars;
       var sc = filled ? 1 + Math.sin(G.winT * 4 + i) * 0.06 : 1;
-      drawStar(c, VW / 2 + (i - 1) * 60, y + 110, 26 * sc, filled);
+      drawStar(c, VW / 2 + (i - 1) * 60, y + 106, 26 * sc, filled);
     }
-    txt(c, 'العملات: ' + ar(G.coins) + ' من ' + ar(G.totalCoins), VW / 2, y + 158, 22, '#eafff6');
+    txt(c, 'العملات: ' + ar(G.coins) + ' من ' + ar(G.totalCoins), VW / 2, y + 150, 20, '#eafff6');
+    var tStr = (G.winTime != null ? G.winTime : G.L.time.toFixed(1));
+    txt(c, 'الوقت: ' + tStr + ' ث' + (G.isNewBest ? '  ★ رقم قياسي!' : ''), VW / 2, y + 178, 16, G.isNewBest ? '#8bd450' : '#bfe6d8');
     var last = G.level >= window.LEVELS.length - 1;
     var nextLvl = last ? null : window.LEVELS[G.level + 1];
     var crosses = nextLvl && nextLvl.world && nextLvl.world !== (window.LEVELS[G.level].world || 1);
     if (!last) {
       var label = crosses ? ('العالم الجديد: ' + nextLvl.worldName) : 'المرحلة اللي بعدها';
-      drawButton(c, 'next', x + 60, y + 190, w - 120, 58, label, { gold: true, size: crosses ? 22 : 26, action: function () { Sfx.click(); H.startLevel(G.level + 1); } });
+      drawButton(c, 'next', x + 60, y + 204, w - 120, 58, label, { gold: true, size: crosses ? 22 : 26, action: function () { Sfx.click(); H.startLevel(G.level + 1); } });
     } else {
-      drawButton(c, 'next', x + 60, y + 190, w - 120, 58, 'خلصت اللعبة كلها!', { gold: true, disabled: true });
+      drawButton(c, 'next', x + 60, y + 204, w - 120, 58, 'خلصت اللعبة كلها!', { gold: true, disabled: true });
     }
-    drawButton(c, 'winshop', x + 60, y + 262, (w - 132) / 2, 50, 'المتجر', { gold: (G.save.coins || 0) >= 25, size: 18, action: function () { Sfx.click(); H.setScreen('shop'); } });
-    drawButton(c, 'winmap', x + 60 + (w - 132) / 2 + 12, y + 262, (w - 132) / 2, 50, 'الخريطة', { size: 18, action: function () { Sfx.click(); H.setScreen('map'); } });
-    drawButton(c, 'winagain', x + 60, y + 326, w - 120, 46, 'المرحلة تاني', { size: 20, action: function () { Sfx.click(); H.startLevel(G.level); } });
+    drawButton(c, 'winshop', x + 60, y + 276, (w - 132) / 2, 50, 'المتجر', { gold: (G.save.coins || 0) >= 25, size: 18, action: function () { Sfx.click(); H.setScreen('shop'); } });
+    drawButton(c, 'winmap', x + 60 + (w - 132) / 2 + 12, y + 276, (w - 132) / 2, 50, 'الخريطة', { size: 18, action: function () { Sfx.click(); H.setScreen('map'); } });
+    drawButton(c, 'winagain', x + 60, y + 340, w - 120, 46, 'المرحلة تاني', { size: 20, action: function () { Sfx.click(); H.startLevel(G.level); } });
   }
 
   function drawOver(c) {
@@ -759,6 +783,25 @@
       c.lineTo(x, VH - 70 - (Math.sin(x * 0.02) * 10 + (x % 120 === 0 ? 14 : 0)));
     }
     c.lineTo(VW, VH); c.lineTo(0, VH); c.closePath(); c.fill();
+
+    /* floating golden dust motes for atmosphere */
+    c.save();
+    for (var dm = 0; dm < 18; dm++) {
+      var dx = (dm * 73 + G.t * (12 + (dm % 5) * 4)) % (VW + 40) - 20;
+      var dy = (dm * 41 + Math.sin(G.t * 0.9 + dm) * 26) % (VH - 120) + 40;
+      var da = 0.25 + 0.35 * Math.sin(G.t * 2.2 + dm * 1.3);
+      c.globalAlpha = da;
+      c.fillStyle = dm % 3 === 0 ? '#fff6cc' : '#f5c945';
+      c.beginPath(); c.arc(dx, dy, 1.4 + (dm % 3) * 0.7, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+
+    /* top-left coin badge on title */
+    panel(c, 22, 20, 118, 38, 16, 'rgba(8,28,24,0.72)', 'rgba(245,201,69,0.45)');
+    Art.drawCoin(c, 44, 39, G.t, 0);
+    c.direction = 'ltr';
+    txt(c, ar(G.save.coins || 0), 66, 40, 18, '#ffe9a8', 'left');
+    c.direction = 'rtl';
 
     /* logo */
     c.save();
@@ -1033,6 +1076,14 @@
     drawButton(c, 'mapchars', VW - 220, VH - 66, 190, 46, 'الشخصيات: ' + ch.name, { size: 19, action: function () { Sfx.click(); H.setScreen('chars'); } });
     Art.drawCoin(c, 44, 34, G.t, 0);
     txt(c, ar(G.save.coins || 0), 66, 35, 19, '#ffe9a8', 'left');
+    /* total stars badge, top-right */
+    var totStars = 0;
+    for (var sk2 in G.save.stars) totStars += G.save.stars[sk2] || 0;
+    panel(c, VW - 148, 18, 128, 32, 14, 'rgba(8,28,24,0.78)', 'rgba(245,201,69,0.45)');
+    drawStar(c, VW - 128, 34, 9, true);
+    c.direction = 'ltr';
+    txt(c, ar(totStars) + ' / ' + ar(window.LEVELS.length * 3), VW - 112, 35, 15, '#ffe9a8', 'left');
+    c.direction = 'rtl';
   }
 
   /* ---------------- render entry ---------------- */

@@ -54,6 +54,11 @@
       if (raw) {
         var s = JSON.parse(raw);
         for (var k in def) if (s[k] === undefined) s[k] = def[k];
+        /* merge nested defaults so older saves never miss new keys */
+        s.up = s.up || {};
+        for (var uk in def.up) if (s.up[uk] === undefined) s.up[uk] = def.up[uk];
+        s.ctl = s.ctl || {};
+        for (var ck in def.ctl) if (!s.ctl[ck]) s.ctl[ck] = def.ctl[ck];
         /* anyone who already cleared world 1 keeps their place now that 60 levels exist */
         var maxStar = -1;
         for (var sk in s.stars) if (isFinite(+sk)) maxStar = Math.max(maxStar, +sk);
@@ -488,7 +493,9 @@
     G.save.won = (G.save.won || 0) + 1;
     if ((G.dmgTaken || 0) === 0) G.save.noHit = (G.save.noHit || 0) + 1;
     if (!G.save.best) G.save.best = {};
-    if (!G.save.best[idx] || G.L.time < G.save.best[idx]) G.save.best[idx] = +G.L.time.toFixed(1);
+    G.winTime = +G.L.time.toFixed(1);
+    G.isNewBest = !G.save.best[idx] || G.winTime < G.save.best[idx];
+    if (G.isNewBest) G.save.best[idx] = G.winTime;
     G.save.cp = null;
     if (G.save.unlocked < idx + 2) G.save.unlocked = Math.min(window.LEVELS.length, idx + 2);
     saveGame();
@@ -771,6 +778,15 @@
         Sfx.gunshot();
         G.shake = Math.max(G.shake, 2.2);
         burst(mx, my, 4, '#ffd166', 200, 0.2);
+        /* eject a spinning brass shell casing */
+        if (G.particles.length < 220) {
+          G.particles.push({
+            x: p.x + p.w / 2 + p.facing * 8, y: my - 4,
+            vx: -p.facing * (95 + Math.random() * 55), vy: -(180 + Math.random() * 70),
+            life: 0.55, max: 0.55, color: '#e6b84c',
+            size: 4.5, grav: 980, rot: Math.random() * 6.283, spin: -p.facing * 18
+          });
+        }
         if ((G.ammo || 0) === 0) floatText(p.x + p.w / 2, p.y - 12, 'خلص الرصاص', '#ffd166');
       } else if (p.atk <= 0) {
         /* no gun, or an empty one: a short punch that still does something */
@@ -1471,6 +1487,7 @@
     else if (k === 'x' || k === 'X' || k === 'j' || k === 'J') { input.attack = true; input.attackPressed = true; e.preventDefault(); }
     else if (k === 'z' || k === 'Z' || k === 'k' || k === 'K') { input.throwPressed = true; e.preventDefault(); }
     else if (k === 'Escape' || k === 'p' || k === 'P') togglePause();
+    else if ((k === 'r' || k === 'R') && G.screen === 'play') startLevel(G.level);
     else if (k === 'Enter') tap(VIEW_W / 2, VIEW_H / 2);
   });
   window.addEventListener('keyup', function (e) {

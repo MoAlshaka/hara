@@ -1863,6 +1863,11 @@ var Art = (function () {
     /* body */
     ctx.fillStyle = lg(ctx, 0, -30 + bob, 0, -6 + bob, [[0, '#a4713f'], [0.55, '#8a5a34'], [1, '#5f3c20']]);
     ctx.beginPath(); ctx.ellipse(0, -18 + bob, 20, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(32,18,8,0.5)'; ctx.lineWidth = 1.4; ctx.stroke();
+    /* front legs (opposite stride) */
+    ctx.strokeStyle = '#704626'; ctx.lineWidth = 5.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-7, -12); ctx.lineTo(-7 + leg, -1.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(11, -12); ctx.lineTo(11 + leg * 0.75, -1.5); ctx.stroke();
     /* lighter chest */
     ctx.fillStyle = lg(ctx, 4, -24 + bob, 4, -8 + bob, [[0, '#c08a52'], [1, '#8a5a34']]);
     ctx.beginPath(); ctx.ellipse(7, -15 + bob, 12, 7.5, -0.08, 0, Math.PI * 2); ctx.fill();
@@ -1927,7 +1932,14 @@ var Art = (function () {
     ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
     ctx.scale(e.facing || 1, 1);
     /* tips over into the dive, wings swept back */
-    if (e.state === 'dive') ctx.rotate((e.dvx >= 0 ? 1 : -1) * 0.5);
+    if (e.state === 'dive') {
+      ctx.rotate((e.dvx >= 0 ? 1 : -1) * 0.5);
+      ctx.strokeStyle = 'rgba(255,240,200,0.45)'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-26, -8); ctx.lineTo(-10, -8);
+      ctx.moveTo(-22, 6); ctx.lineTo(-8, 6);
+      ctx.stroke();
+    }
     else if (e.state === 'telegraph') ctx.scale(0.94, 1.1);
     var flap = Math.sin(t * 14 + e.x * 0.05);
     /* body */
@@ -2081,7 +2093,17 @@ var Art = (function () {
     if (open) {
       ctx.globalAlpha = 0.30 + Math.sin(t * 3) * 0.12;
       ctx.fillStyle = '#fff8d0';
-      ctx.beginPath(); ctx.arc(0, -46, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -46, 28, 0, Math.PI * 2); ctx.fill();
+      /* inviting golden sparkles rising in the open doorway */
+      ctx.globalAlpha = 0.85;
+      for (var spk = 0; spk < 5; spk++) {
+        var ph = (t * 0.9 + spk * 0.21) % 1;
+        var sx = Math.sin(t * 2.5 + spk * 1.9) * 12;
+        var sy = -8 - ph * 64;
+        var sr = (1 - ph) * 2.8 + 0.6;
+        ctx.fillStyle = spk % 2 ? '#fffbe0' : '#ffd166';
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.globalAlpha = 1;
     }
     /* stone courses on the arch */
